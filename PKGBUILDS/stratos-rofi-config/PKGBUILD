@@ -1,0 +1,29 @@
+# Maintainer: @magitian <magitian@duck.com>
+pkgname=stratos-rofi-config
+pkgver=1.0
+pkgrel=1
+pkgdesc="Rofi configuration and scripts for StratOS"
+arch=('any')
+license=('GPL3')
+depends=(
+  'rofi'
+)
+
+source=()
+install=stratos-rofi-config.install
+
+prepare() {
+    # Copy configs and scripts into $srcdir
+    cp -r "$startdir/.config/" "$srcdir/"
+    cp -r "$startdir/usr/" "$srcdir/"
+
+    # Make all files in ./usr/local/bin executable
+    find "$srcdir/usr/local/bin/" -type f -exec chmod 755 {} +
+}
+
+package() {
+  install -d "$pkgdir/etc/skel/.config/"
+  install -d "$pkgdir/usr/local/bin/"
+  cp -ra "$srcdir/.config/rofi/" "$pkgdir/etc/skel/.config/"
+  cp -ra "$srcdir/usr/local/bin/"* "$pkgdir/usr/local/bin/"
+}

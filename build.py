@@ -47,7 +47,7 @@ def run_makepkg(dir_path, pkg_label):
     prev_dir = os.getcwd()
     try:
         os.chdir(dir_path)
-        return run_command(f"Building {pkg_label}", ["sudo", "-u", "builder", "makepkg", "-fsc", "--noconfirm"])
+        return run_command(f"Building {pkg_label}", ["sudo", "-u", "builder", "makepkg", "-fsc", "--noconfirm", "--skippgpcheck"])
     finally:
         os.chdir(prev_dir)
 
@@ -79,18 +79,28 @@ def setup_environment():
     lines_to_uncomment = ['#.*VerbosePkgLists', '#.*ILoveCandy']
     for pattern in lines_to_uncomment:
         content = re.sub(rf'^{re.escape(pattern)}', lambda m: m.group(0).split()[0], content, flags=re.MULTILINE)
-    
     with pacman_conf.open('w') as f:
         f.write(content + "\nVerbosePkgLists\nILoveCandy\n")
-    
+    subprocess.run(f"curl -Ss https://github.com/elkowar.gpg | sudo -u builder gpg --batch --yes --import",
+    shell=True,
+    check=True
+)
+    subprocess.run(f"curl -sS https://github.com/web-flow.gpg | sudo -u builder gpg --batch --yes --import",shell=True,check=True)
+
     # Configure makepkg.conf
     subprocess.run(["sudo", "sed", "-i", 's/purge debug/purge !debug/g', "/etc/makepkg.conf"], check=True)
     subprocess.run(["sudo", "sed", "-i", 's/^#* *GPGKEY *=.*/GPGKEY="19A421C3D15C8B7C672F0FACC4B8A73AB86B9411"/', "/etc/makepkg.conf"], check=True)
     
     subprocess.run(["sed", "-i", 's/^#*\\(PACKAGER=\\).*/\\1"StratOS team <stratos-linux@gmail.com>"/', "/etc/makepkg.conf"], check=True)
+    # Remove any existing [stratos] repo block from /etc/pacman.conf
+    subprocess.run(
+    ["sudo", "sed", "-i", "/^\\[stratos\\]/,/^$/d", "/etc/pacman.conf"],
+    check=True
+)
     # Add stratos repo
     with open("/etc/pacman.conf", "a") as f:
-        f.write("\n[stratos]\nSigLevel = Optional TrustAll\nServer = http://repo.stratos-linux.org/\n")
+        f.write("\n[stratos]\nSigLevel = Optional TrustAll\nServer = http://100.70.146.48/\n")
+    subprocess.run("sudo pacman -Syyu --noconfirm", shell=True, check=True)
 
 def create_dummy_user():
     """Create builder user for makepkg"""
@@ -169,7 +179,7 @@ def clone_and_build_if_needed(package, dir_path):
     # NOTE I've skipped the actual_local_version logic here.
     if not (pkg_files and (local_version == aur_version)):
         temp_dir = Path("/tmp") / package
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
         subprocess.run(f"git clone --quiet https://aur.archlinux.org/{package}.git {str(temp_dir)} || git clone --branch {package} --single-branch https://github.com/archlinux/aur.git {str(temp_dir)}", shell=True, check=True)
         subprocess.run(f"sudo chmod -R 777 {str(temp_dir)} || true", shell=True, check=True)
         subprocess.run(f"sudo chown -R builder {str(temp_dir)} || true", shell=True, check=True)
@@ -191,7 +201,7 @@ def clone_and_build_if_needed(package, dir_path):
                 shutil.move(str(src), str(dst))
         
         os.chdir(str(dir_path.parent))
-        shutil.rmtree(temp_dir)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
        #else:
         # console.print(f"[green]{package} is up-to-date[/green]")
 
@@ -236,7 +246,7 @@ def build_and_package(dp: str):
     #handle_grab(f"{str(dp)}")
     handle_stratmacs(f"{str(dp)}/PKGBUILDS/stratmacs/PKGBUILD")
 
-    subprocess.run("sudo pacman -Syy",shell=True, check=True)
+    subprocess.run("sudo pacman -S cargo python-nose2 --noconfirm",shell=True, check=True)
 
     # StratOS GitHub packages
     stratos_packages = [
@@ -256,14 +266,22 @@ def build_and_package(dp: str):
 	"stratos-ghostty-config",
         "stratos-grub",
         "stratos-hyprland-config",
+       # "stratos-waybar-hyprland-config",
         "stratos-kitty-config",
         "stratos-mako-config",
         "stratos-niri-config",
+        "stratos-waybar-niri-config",
         "stratos-rofi-config",
         "stratos-starship-config",
+        "stratos-starship-hyprland-config",
+        "stratos-starship-niri-config",
+        "stratos-swayfx-config",
+        "stratos-swayfx-config-lug",
+        "stratos-waybar-swayfx-config",
         "stratos-swaync-config",
+        "stratos-vicinae-config",
         "stratos-wallpapers",
-        "stratos-waybar-config",
+        #"stratos-waybar-config",
         "tokyonight-gtk-theme"
     ]
     
@@ -271,36 +289,48 @@ def build_and_package(dp: str):
         build_stratos_package(package, dp)
 
     aur_packages = [
-        #"bibata-cursor-theme-bin",
-       # "ckbcomp",
+        "appimagelauncher",
+        "argagg",
+        "aura-bin",
+        "bibata-cursor-theme-bin",
+        "ckbcomp",
         "calamares",
+        "calamares-git",
+        "cardwire",
         "eww",
-        "gruvbox-plus-icon-theme-git",
+        "faugus-launcher",
+        "gtk2",
+        "gruvbox-plus-icon-theme",
         "gnome-shell-extension-blur-my-shell",
         "gnome-shell-extension-burn-my-windows-git",
         "gnome-shell-extension-dash-to-dock",
         "gnome-shell-extension-forge-git",
         "gnome-shell-extension-space-bar-git",
+        "heroic-games-launcher-bin",
         "nwg-clipman",
         "octopi",
 	"pacsea-bin",
-       # "pandoc-bin",
+       "pandoc-bin",
         "paru",
-        #"paru-bin",
-        #"protonup-qt",
-        #"python-clickgen",
-        #"python-inputs",
-        #"python-steam",
+        "paru-bin",
+        "protonup-qt",
+        "protonplus",
+        "python-clickgen",
+        "python-inputs",
+        "python-gevent-eventemitter",
+        "python-steam",
+        "python-nose",
         "python-vdf",
         #"pyprland",
         "rate-mirrors-bin",
          "swayfx",
         "swayfx-git",
-        # "scenefx0.4",
        # "scenefx-git",
         "sway-nvidia",
+        "swaylock-effects",
         "ventoy-bin",
         "vicinae-bin",
+        "waytator",
         "yay-bin",
         "zen-browser-bin"
     ]
@@ -338,7 +368,7 @@ def handle_stratmacs(dp: str):
     console.print(f"Checking Stratmacs: local={local_version}, Arch={arch_version}")
     if arch_version != local_version:
         temp_dir = Path("/tmp/stratmacs")
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
         temp_dir.mkdir()
         
         subprocess.run(f"git clone --quiet https://github.com/StratOS-Linux/stratmacs {str(temp_dir)}", shell=True, check=True)
@@ -353,7 +383,7 @@ def handle_stratmacs(dp: str):
             shutil.copy("PKGBUILD", Path(dp))
         
         os.chdir(str(Path.cwd().parent))
-        shutil.rmtree(temp_dir)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
     # else:
         # console.print(f"[green]Stratmacs is up-to-date[/green]")
 
@@ -408,7 +438,7 @@ def build_stratos_package(package, dir_path):
     # Only rebuild if versions differ or built package missing
     if not (pkg_files and (local_version == stratos_version)):
         temp_dir = Path(f"/tmp/{package}")
-        shutil.rmtree(temp_dir, ignore_errors=True)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
         subprocess.run(
             f"git clone --quiet https://github.com/stratos-linux/{package}.git {str(temp_dir)}",
             shell=True, check=True
@@ -432,7 +462,7 @@ def build_stratos_package(package, dir_path):
                         dst.unlink()
                     shutil.move(str(src), str(dst))
         os.chdir(str(Path.cwd().parent))
-        shutil.rmtree(temp_dir)
+        subprocess.run(["sudo", "rm", "-rf", str(temp_dir)], check=True)
     # else:
     #     console.print(f"[green]{package} is up-to-date[/green]")
         
@@ -458,8 +488,8 @@ def main():
     if not Path("/repo").exists():
         console.print("[yellow]GITHUB_TOKEN check skipped in container[/yellow]")
     
-    create_dummy_user()
-    # setup_environment()  # Commented out as in original
+    #create_dummy_user()
+    setup_environment()  # Commented out as in original
     
     dir_path = "/repo" # Path.cwd()
     build_and_package(dir_path)

@@ -8,5 +8,6 @@ services:
       volumes:
         - .:/repo  # Mount the current directory (i.e repo) to /repo
       tty: true
+      user: root
       stdin_open: true
       command: ["python3",  "/repo/build.py"]

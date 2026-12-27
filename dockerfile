@@ -22,7 +22,7 @@ WORKDIR /home/runner/work/StratOS-repo
 COPY --chown=builder:builder build.sh /home/runner/work/StratOS-repo/build.sh
 
 # Give execute permission to build.sh
-RUN chmod +x /home/runner/work/StratOS-repo/build.sh
+RUN chmod +x /home/runner/work/StratOS-repo/build.py
 
 # Default command to execute when the container starts
 CMD ["/home/runner/work/StratOS-repo/build.sh"]
